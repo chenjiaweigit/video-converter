@@ -1,0 +1,11 @@
+{
+  "pages": [
+    "pages/convert/convert"
+  ],
+  "window": {
+    "backgroundTextStyle": "light",
+    "navigationBarBackgroundColor": "#fff",
+    "navigationBarTitleText": "视频转换",
+    "navigationBarTextStyle": "black"
+  }
+}

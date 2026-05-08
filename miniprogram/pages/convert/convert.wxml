@@ -1,0 +1,62 @@
+<!-- 视频格式转换页面 -->
+<view class="container">
+  <view class="header">
+    <text class="title">视频/音频格式转换</text>
+    <text class="subtitle">支持 MP4, GIF, MP3, MOV, AVI, M4A</text>
+  </view>
+
+  <!-- 文件选择区域 -->
+  <view class="upload-section">
+    <button class="upload-btn" bindtap="chooseFile">
+      <text class="icon">📁</text>
+      <text class="btn-text">选择文件</text>
+    </button>
+    <view class="file-info" wx:if="{{fileInfo}}">
+      <text class="file-name">{{fileInfo.name}}</text>
+      <text class="file-size">{{fileInfo.size}}</text>
+      <text class="file-format">{{fileInfo.format}}</text>
+    </view>
+  </view>
+
+  <!-- 转换设置区域 -->
+  <view class="settings-section" wx:if="{{fileInfo}}">
+    <text class="label">目标格式</text>
+    <picker mode="selector" range="{{targetFormats}}" bindchange="onFormatChange" value="{{targetIndex}}">
+      <view class="picker">
+        {{targetFormats[targetIndex]}}
+        <text class="arrow">›</text>
+      </view>
+    </picker>
+  </view>
+
+  <!-- 转换按钮 -->
+  <view class="action-section">
+    <button class="convert-btn" bindtap="startConvert" disabled="{{!fileInfo || isConverting}}">
+      <text wx:if="{{isConverting}}">转换中...</text>
+      <text wx:else>开始转换</text>
+    </button>
+  </view>
+
+  <!-- 进度条 -->
+  <view class="progress-section" wx:if="{{isConverting}}">
+    <progress percent="{{progress}}" stroke-width="6" activeColor="#07c160" />
+    <text class="progress-text">{{progressText}}</text>
+  </view>
+
+  <!-- 结果区域 -->
+  <view class="result-section" wx:if="{{resultFile}}">
+    <text class="result-title">转换成功！</text>
+    <view class="result-preview">
+      <video wx:if="{{resultType === 'video'}}" src="{{resultFile}}" controls />
+      <audio wx:if="{{resultType === 'audio'}}" src="{{resultFile}}" controls />
+      <image wx:if="{{resultType === 'image'}}" src="{{resultFile}}" mode="aspectFit" />
+    </view>
+    <button class="save-btn" bindtap="saveFile">保存到相册</button>
+  </view>
+
+  <!-- 错误提示 -->
+  <view class="error-section" wx:if="{{errorMsg}}">
+    <text class="error-text">{{errorMsg}}</text>
+    <button class="retry-btn" bindtap="reset">重试</button>
+  </view>
+</view>

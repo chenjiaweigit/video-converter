@@ -1,0 +1,169 @@
+/* 视频转换页面样式 */
+.container {
+  padding: 30rpx;
+  background-color: #f5f5f5;
+  min-height: 100vh;
+}
+
+.header {
+  text-align: center;
+  margin-bottom: 40rpx;
+}
+
+.title {
+  font-size: 40rpx;
+  font-weight: bold;
+  color: #333;
+  display: block;
+}
+
+.subtitle {
+  font-size: 26rpx;
+  color: #666;
+  margin-top: 10rpx;
+  display: block;
+}
+
+.upload-section {
+  background: #fff;
+  border-radius: 20rpx;
+  padding: 40rpx;
+  margin-bottom: 30rpx;
+  text-align: center;
+}
+
+.upload-btn {
+  background: #07c160;
+  color: #fff;
+  border-radius: 10rpx;
+  padding: 20rpx 60rpx;
+  font-size: 32rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 15rpx;
+}
+
+.file-info {
+  margin-top: 20rpx;
+  font-size: 28rpx;
+  color: #666;
+  display: flex;
+  justify-content: space-around;
+}
+
+.settings-section {
+  background: #fff;
+  border-radius: 20rpx;
+  padding: 30rpx;
+  margin-bottom: 30rpx;
+}
+
+.label {
+  display: block;
+  font-size: 28rpx;
+  color: #333;
+  margin-bottom: 15rpx;
+}
+
+.picker {
+  background: #f0f0f0;
+  padding: 20rpx;
+  border-radius: 10rpx;
+  display: flex;
+  justify-content: space-between;
+  font-size: 30rpx;
+}
+
+.arrow {
+  color: #999;
+}
+
+.action-section {
+  text-align: center;
+  margin: 40rpx 0;
+}
+
+.convert-btn {
+  background: #07c160;
+  color: #fff;
+  border-radius: 10rpx;
+  padding: 25rpx 80rpx;
+  font-size: 34rpx;
+  font-weight: bold;
+}
+
+.convert-btn[disabled] {
+  background: #ccc;
+}
+
+.progress-section {
+  margin: 30rpx 0;
+}
+
+.progress-text {
+  display: block;
+  text-align: center;
+  font-size: 28rpx;
+  color: #666;
+  margin-top: 10rpx;
+}
+
+.result-section {
+  background: #fff;
+  border-radius: 20rpx;
+  padding: 30rpx;
+  margin-top: 30rpx;
+}
+
+.result-title {
+  font-size: 32rpx;
+  color: #07c160;
+  font-weight: bold;
+  display: block;
+  text-align: center;
+  margin-bottom: 20rpx;
+}
+
+.result-preview {
+  margin: 20rpx 0;
+  text-align: center;
+}
+
+.video, .audio, .image {
+  width: 100%;
+  border-radius: 10rpx;
+}
+
+.save-btn {
+  background: #1989fa;
+  color: #fff;
+  border-radius: 10rpx;
+  padding: 20rpx 60rpx;
+  font-size: 30rpx;
+  display: block;
+  margin: 20rpx auto;
+}
+
+.error-section {
+  background: #fff;
+  border-radius: 20rpx;
+  padding: 30rpx;
+  margin-top: 30rpx;
+  text-align: center;
+}
+
+.error-text {
+  color: #fa5151;
+  font-size: 28rpx;
+  display: block;
+  margin-bottom: 20rpx;
+}
+
+.retry-btn {
+  background: #fa5151;
+  color: #fff;
+  border-radius: 10rpx;
+  padding: 15rpx 40rpx;
+  font-size: 28rpx;
+}
