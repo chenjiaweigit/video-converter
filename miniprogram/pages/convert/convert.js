@@ -24,13 +24,20 @@ Page({
       sourceType: ['album', 'camera'],
       success: (res) => {
         const file = res.tempFiles[0];
+        if (!file || !file.tempFilePath) {
+          console.error('[chooseFile] 文件路径无效');
+          this.setData({ errorMsg: '文件路径无效，请重试' });
+          return;
+        }
+        // 获取文件名（兼容逻辑）
+        const fileName = file.name || file.tempFilePath.split('/').pop() || 'unknown';
         this.setData({
           fileInfo: {
-            name: file.name,
+            name: fileName,
             size: formatSize(file.size),
             sizeBytes: file.size,
             path: file.tempFilePath,
-            format: this.getFormat(file.name)
+            format: this.getFormat(fileName)
           },
           errorMsg: null,
           resultFile: null
@@ -145,9 +152,13 @@ Page({
 
   // 工具函数
   getFormat(filename) {
-    // 处理文件名，提取扩展名
+    // 强制校验：兼容 undefined、空字符串或非字符串类型
+    if (!filename || typeof filename !== 'string') {
+      console.error('[getFormat] 输入无效，使用默认格式 mp4');
+      return 'mp4';
+    }
     const parts = filename.split('.');
-    return parts.length > 1 ? parts.pop().toLowerCase() : '';
+    return parts.length > 1 ? parts.pop().toLowerCase() : 'mp4';
   },
 
   getType(format) {
