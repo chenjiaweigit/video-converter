@@ -148,9 +148,103 @@
   text-align: center;
 }
 
-.video, .audio, .image {
-  width: 100%;
-  border-radius: 10rpx;
+.audio-player {
+  background: linear-gradient(135deg, #f0fff4, #f8f8f8);
+  border-radius: 20rpx;
+  padding: 28rpx;
+  transition: box-shadow 0.3s;
+}
+
+.audio-playing {
+  box-shadow: 0 4rpx 20rpx rgba(7, 193, 96, 0.15);
+}
+
+.audio-controls {
+  display: flex;
+  align-items: center;
+  gap: 24rpx;
+}
+
+.play-btn {
+  width: 96rpx;
+  height: 96rpx;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #07c160, #06ad56);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  box-shadow: 0 4rpx 12rpx rgba(7, 193, 96, 0.3);
+  transition: transform 0.2s, box-shadow 0.2s;
+}
+
+.play-btn:active {
+  transform: scale(0.92);
+  box-shadow: 0 2rpx 6rpx rgba(7, 193, 96, 0.2);
+}
+
+.play-btn text {
+  font-size: 40rpx;
+  color: #fff;
+  line-height: 1;
+}
+
+.audio-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.audio-name {
+  display: block;
+  font-size: 26rpx;
+  color: #333;
+  margin-bottom: 16rpx;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.audio-progress-wrap {
+  height: 6rpx;
+}
+
+.audio-progress-track {
+  height: 6rpx;
+  background: #e8e8e8;
+  border-radius: 3rpx;
+  overflow: hidden;
+}
+
+.audio-progress-bar {
+  height: 100%;
+  background: linear-gradient(90deg, #07c160, #06ad56);
+  border-radius: 3rpx;
+  transition: width 0.3s ease;
+}
+
+.audio-visualizer {
+  display: flex;
+  align-items: center;
+  gap: 4rpx;
+  height: 40rpx;
+  flex-shrink: 0;
+}
+
+.audio-visualizer .bar {
+  width: 6rpx;
+  background: #07c160;
+  border-radius: 3rpx;
+  animation: audioViz 0.6s ease-in-out infinite alternate;
+}
+
+.bar-1 { height: 16rpx; animation-delay: 0s; }
+.bar-2 { height: 32rpx; animation-delay: 0.15s; }
+.bar-3 { height: 24rpx; animation-delay: 0.3s; }
+.bar-4 { height: 36rpx; animation-delay: 0.1s; }
+
+@keyframes audioViz {
+  0% { opacity: 0.4; height: 8rpx; }
+  100% { opacity: 1; height: 36rpx; }
 }
 
 .save-btn {

@@ -16,8 +16,11 @@ Page({
     resultType: 'video',
     resultName: '',
     resultSize: '',
-    errorMsg: null
+    errorMsg: null,
+    audioPlaying: false,
+    audioProgress: 0
   },
+  _audioContext: null,
 
   // 选择文件
   chooseFile() {
@@ -77,6 +80,7 @@ Page({
       return;
     }
 
+    this._destroyAudio();
     this.setData({
       isConverting: true,
       progress: 0,
@@ -108,11 +112,19 @@ Page({
             url: `${CONFIG.SERVER_URL}/download/${data.task_id}`,
             success: (downloadRes) => {
               if (downloadRes.statusCode === 200) {
+                let filePath = downloadRes.tempFilePath;
+                try {
+                  const savedPath = `${wx.env.USER_DATA_PATH}/${data.filename}`;
+                  wx.getFileSystemManager().saveFileSync(downloadRes.tempFilePath, savedPath);
+                  filePath = savedPath;
+                } catch (e) {
+                  console.warn('持久化失败，使用临时路径:', e);
+                }
                 this.setData({
                   isConverting: false,
                   progress: 100,
                   progressText: '转换完成！',
-                  resultFile: downloadRes.tempFilePath,
+                  resultFile: filePath,
                   resultName: data.filename,
                   resultSize: formatSize(data.size || 0),
                   resultType: this.getType(targetFormat)
@@ -163,60 +175,109 @@ Page({
       return;
     }
 
-    wx.showLoading({ title: '保存中...' });
+    const ext = resultName.split('.').pop().toLowerCase();
+    const canSaveToAlbum = ['mp4', 'mov', 'm4v'].includes(ext);
 
     if (resultType === 'video') {
+      if (!canSaveToAlbum) {
+        wx.showToast({ title: '该格式不支持保存到相册', icon: 'none' });
+        this.showShareSheet();
+        return;
+      }
       wx.saveVideoToPhotosAlbum({
         filePath: resultFile,
         success: () => {
-          wx.hideLoading();
           wx.showToast({ title: '已保存到相册', icon: 'success' });
         },
         fail: (err) => {
-          wx.hideLoading();
           console.error('保存视频失败:', err);
-          this.saveFileGeneric(resultFile, resultName);
+          this.showShareSheet();
         }
       });
     } else if (resultType === 'image') {
       wx.saveImageToPhotosAlbum({
         filePath: resultFile,
         success: () => {
-          wx.hideLoading();
           wx.showToast({ title: '已保存到相册', icon: 'success' });
         },
         fail: (err) => {
-          wx.hideLoading();
           console.error('保存图片失败:', err);
-          this.saveFileGeneric(resultFile, resultName);
+          this.showShareSheet();
         }
       });
     } else {
-      this.saveFileGeneric(resultFile, resultName);
-      wx.hideLoading();
-    } else {
-      this.saveFileGeneric(resultFile, resultName);
+      this.showShareSheet();
     }
   },
 
-  // 通用保存方法
-  saveFileGeneric(filePath, fileName) {
-    wx.openDocument({
-      filePath: filePath,
-      showMenu: true,
-      fileType: fileName ? fileName.split('.').pop() : undefined,
+  // 弹出分享选择框，确保由用户点击触发
+  showShareSheet() {
+    wx.showActionSheet({
+      itemList: ['分享到微信'],
       success: () => {
-        wx.showToast({ title: '文件已打开，可点击右上角保存', icon: 'none' });
+        this.shareFile();
+      },
+      fail: () => {}
+    });
+  },
+
+  // 音频播放/暂停
+  toggleAudio() {
+    const ac = this._audioContext || wx.createInnerAudioContext();
+    if (!this._audioContext) {
+      this._audioContext = ac;
+      ac.obeyMuteSwitch = false;
+      ac.src = this.data.resultFile;
+      ac.onPlay(() => this.setData({ audioPlaying: true }));
+      ac.onPause(() => this.setData({ audioPlaying: false }));
+      ac.onStop(() => this.setData({ audioPlaying: false, audioProgress: 0 }));
+      ac.onEnded(() => this.setData({ audioPlaying: false, audioProgress: 0 }));
+      ac.onError((err) => {
+        console.error('音频播放失败:', err);
+        this.setData({ audioPlaying: false });
+        wx.showToast({ title: '音频播放失败', icon: 'none' });
+      });
+      ac.onTimeUpdate(() => {
+        if (ac.duration > 0) {
+          this.setData({ audioProgress: (ac.currentTime / ac.duration) * 100 });
+        }
+      });
+    }
+    if (ac.paused) {
+      ac.play();
+    } else {
+      ac.pause();
+    }
+  },
+
+  // 销毁音频上下文
+  _destroyAudio() {
+    if (this._audioContext) {
+      this._audioContext.destroy();
+      this._audioContext = null;
+      this.setData({ audioPlaying: false, audioProgress: 0 });
+    }
+  },
+
+  // 分享文件到微信聊天（用户可从聊天中下载保存）
+  shareFile() {
+    const { resultFile, resultName } = this.data;
+    wx.shareFileMessage({
+      filePath: resultFile,
+      fileName: resultName,
+      success: () => {
+        wx.showToast({ title: '已发送，请从聊天中保存文件', icon: 'none' });
       },
       fail: (err) => {
-        console.error('打开文件失败:', err);
-        wx.showToast({ title: '无法打开此文件类型', icon: 'none' });
+        console.error('分享文件失败:', err);
+        wx.showToast({ title: '分享失败', icon: 'none' });
       }
     });
   },
 
   // 重置
   reset() {
+    this._destroyAudio();
     this.setData({
       fileInfo: null,
       resultFile: null,
@@ -236,6 +297,11 @@ Page({
     }
     const parts = filename.split('.');
     return parts.length > 1 ? parts.pop().toLowerCase() : 'mp4';
+  },
+
+  onVideoError(e) {
+    console.error('视频播放失败:', e.detail);
+    wx.showToast({ title: '该格式暂不支持播放', icon: 'none' });
   },
 
   getType(format) {

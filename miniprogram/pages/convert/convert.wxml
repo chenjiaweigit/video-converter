@@ -51,11 +51,35 @@
       <text class="result-size">{{resultSize}}</text>
     </view>
     <view class="result-preview">
-      <video wx:if="{{resultType === 'video'}}" src="{{resultFile}}" controls />
-      <audio wx:if="{{resultType === 'audio'}}" src="{{resultFile}}" controls name="{{resultName}}" />
-      <image wx:if="{{resultType === 'image'}}" src="{{resultFile}}" mode="aspectFit" />
+      <video wx:if="{{resultType === 'video'}}" src="{{resultFile}}" controls show-center-play-btn="{{true}}" object-fit="contain" binderror="onVideoError" />
+      <view wx:elif="{{resultType === 'audio'}}" class="audio-player {{audioPlaying ? 'audio-playing' : ''}}">
+        <view class="audio-controls" bindtap="toggleAudio">
+          <view class="play-btn">
+            <text wx:if="{{audioPlaying}}">⏸</text>
+            <text wx:else>▶</text>
+          </view>
+          <view class="audio-info">
+            <text class="audio-name">{{resultName}}</text>
+            <view class="audio-progress-wrap">
+              <view class="audio-progress-track">
+                <view class="audio-progress-bar" style="width: {{audioProgress}}%"></view>
+              </view>
+            </view>
+          </view>
+          <view class="audio-visualizer" wx:if="{{audioPlaying}}">
+            <view class="bar bar-1"></view>
+            <view class="bar bar-2"></view>
+            <view class="bar bar-3"></view>
+            <view class="bar bar-4"></view>
+          </view>
+        </view>
+      </view>
+      <image wx:elif="{{resultType === 'image'}}" src="{{resultFile}}" mode="aspectFit" />
     </view>
-    <button class="save-btn" bindtap="saveFile">保存到相册</button>
+    <button class="save-btn" bindtap="saveFile">
+      <text wx:if="{{resultType === 'video' || resultType === 'image'}}">保存到相册</text>
+      <text wx:else>分享到微信</text>
+    </button>
   </view>
 
   <!-- 错误提示 -->
