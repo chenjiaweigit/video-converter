@@ -2,9 +2,7 @@
 // 视频格式转换页面 - 后端转换方案
 
 const { formatSize } = require('../../utils/ffmpeg_utils.js');
-
-// 后端服务地址（开发环境）
-const SERVER_URL = 'http://127.0.0.1:3000';
+const CONFIG = require('../../config.js');
 
 Page({
   data: {
@@ -89,7 +87,7 @@ Page({
 
     // 上传到后端进行转换
     const uploadTask = wx.uploadFile({
-      url: `${SERVER_URL}/convert`,
+      url: `${CONFIG.SERVER_URL}/convert`,
       filePath: fileInfo.path,
       name: 'video',
       formData: { target: targetFormat },
