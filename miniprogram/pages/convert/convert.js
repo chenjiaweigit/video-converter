@@ -1,7 +1,10 @@
 // pages/convert/convert.js
-// 视频格式转换页面 - 真实转换版
+// 视频格式转换页面 - 后端转换方案
 
-const { saveToAlbum, formatSize } = require('../../utils/ffmpeg_utils.js');
+const { formatSize } = require('../../utils/ffmpeg_utils.js');
+
+// 后端服务地址（开发环境）
+const SERVER_URL = 'http://127.0.0.1:3000';
 
 Page({
   data: {
@@ -13,6 +16,8 @@ Page({
     progressText: '准备中...',
     resultFile: null,
     resultType: 'video',
+    resultName: '',
+    resultSize: '',
     errorMsg: null
   },
 
@@ -29,7 +34,6 @@ Page({
           this.setData({ errorMsg: '文件路径无效，请重试' });
           return;
         }
-        // 获取文件名（兼容逻辑）
         const fileName = file.name || file.tempFilePath.split('/').pop() || 'unknown';
         this.setData({
           fileInfo: {
@@ -40,7 +44,9 @@ Page({
             format: this.getFormat(fileName)
           },
           errorMsg: null,
-          resultFile: null
+          resultFile: null,
+          resultName: '',
+          resultSize: ''
         });
       },
       fail: (err) => {
@@ -58,7 +64,7 @@ Page({
   },
 
   // 开始转换
-  async startConvert() {
+  startConvert() {
     const { fileInfo, targetFormats, targetIndex } = this.data;
     if (!fileInfo) {
       wx.showToast({ title: '请先选择文件', icon: 'none' });
@@ -77,37 +83,53 @@ Page({
       isConverting: true,
       progress: 0,
       progressText: '上传并转换中...',
-      errorMsg: null
+      errorMsg: null,
+      resultFile: null
     });
 
-    // 将视频上传到后端进行真实转换
+    // 上传到后端进行转换
     const uploadTask = wx.uploadFile({
-      url: 'http://127.0.0.1:3000/convert',
+      url: `${SERVER_URL}/convert`,
       filePath: fileInfo.path,
       name: 'video',
       formData: { target: targetFormat },
       success: (res) => {
-        // 假设后端返回 JSON { outPath: '.../converted.xxx' }
-        let resultPath = '';
+        // 后端返回的是文件二进制流
+        // 需要将文件保存到本地临时目录
+        const fs = wx.getFileSystemManager();
+        const tempFilePath = `${wx.env.USER_DATA_PATH}/${Date.now()}_output.${targetFormat}`;
+
         try {
-          const data = JSON.parse(res.data);
-          resultPath = data.outPath || '';
-        } catch (_) {
-          // 若返回的是文件流或非 JSON，使用原路径占位
-          resultPath = fileInfo.path;
+          // 将响应数据写入临时文件
+          fs.writeFileSync(tempFilePath, res.data, 'binary');
+
+          this.setData({
+            isConverting: false,
+            progress: 100,
+            progressText: '转换完成！',
+            resultFile: tempFilePath,
+            resultName: `converted.${targetFormat}`,
+            resultSize: formatSize(res.data.length || 0),
+            resultType: this.getType(targetFormat)
+          });
+          wx.showToast({ title: '转换成功！', icon: 'success' });
+        } catch (err) {
+          console.error('保存文件失败', err);
+          this.setData({
+            isConverting: false,
+            errorMsg: '转换成功但保存失败'
+          });
         }
-        this.setData({
-          isConverting: false,
-          progress: 100,
-          progressText: '转换完成！',
-          resultFile: resultPath,
-          resultType: this.getType(targetFormat)
-        });
-        wx.showToast({ title: '转换成功！', icon: 'success' });
       },
       fail: (err) => {
         console.error('上传转换失败', err);
-        this.setData({ isConverting: false, errorMsg: '转换失败：上传出错' });
+        let errorMsg = '转换失败：上传出错';
+        if (err.errMsg && err.errMsg.includes('timeout')) {
+          errorMsg = '转换超时，文件可能过大';
+        } else if (err.errMsg && err.errMsg.includes('fail')) {
+          errorMsg = '转换失败：无法连接服务器';
+        }
+        this.setData({ isConverting: false, errorMsg: errorMsg });
         wx.showToast({ title: '转换失败', icon: 'none' });
       }
     });
@@ -120,8 +142,8 @@ Page({
   },
 
   // 保存文件
-  async saveFile() {
-    const { resultFile } = this.data;
+  saveFile() {
+    const { resultFile, resultType } = this.data;
     if (!resultFile) {
       wx.showToast({ title: '没有可保存的文件', icon: 'none' });
       return;
@@ -129,15 +151,55 @@ Page({
 
     wx.showLoading({ title: '保存中...' });
 
-    try {
-      await saveToAlbum(resultFile);
-      wx.hideLoading();
-      wx.showToast({ title: '已保存到相册', icon: 'success' });
-    } catch (err) {
-      wx.hideLoading();
-      wx.showToast({ title: '保存失败', icon: 'none' });
-      console.error('保存失败:', err);
+    if (resultType === 'video') {
+      wx.saveVideoToPhotosAlbum({
+        filePath: resultFile,
+        success: () => {
+          wx.hideLoading();
+          wx.showToast({ title: '已保存到相册', icon: 'success' });
+        },
+        fail: (err) => {
+          wx.hideLoading();
+          console.error('保存视频失败:', err);
+          // 尝试使用通用保存方法
+          this.saveFileGeneric(resultFile);
+        }
+      });
+    } else if (resultType === 'image') {
+      wx.saveImageToPhotosAlbum({
+        filePath: resultFile,
+        success: () => {
+          wx.hideLoading();
+          wx.showToast({ title: '已保存到相册', icon: 'success' });
+        },
+        fail: (err) => {
+          wx.hideLoading();
+          console.error('保存图片失败:', err);
+          this.saveFileGeneric(resultFile);
+        }
+      });
+    } else {
+      this.saveFileGeneric(resultFile);
     }
+  },
+
+  // 通用保存方法
+  saveFileGeneric(filePath) {
+    wx.showActionSheet({
+      itemList: ['打开文件位置', '取消'],
+      success: (res) => {
+        if (res.tapIndex === 0) {
+          wx.openDocument({
+            filePath: filePath,
+            showMenu: true,
+            fail: (err) => {
+              console.error('打开文件失败:', err);
+              wx.showToast({ title: '无法打开文件', icon: 'none' });
+            }
+          });
+        }
+      }
+    });
   },
 
   // 重置
@@ -145,6 +207,8 @@ Page({
     this.setData({
       fileInfo: null,
       resultFile: null,
+      resultName: '',
+      resultSize: '',
       errorMsg: null,
       progress: 0,
       progressText: '准备中...'
@@ -153,7 +217,6 @@ Page({
 
   // 工具函数
   getFormat(filename) {
-    // 强制校验：兼容 undefined、空字符串或非字符串类型
     if (!filename || typeof filename !== 'string') {
       console.error('[getFormat] 输入无效，使用默认格式 mp4');
       return 'mp4';
@@ -163,8 +226,8 @@ Page({
   },
 
   getType(format) {
-    if (['mp4', 'mov', 'avi'].includes(format)) return 'video';
-    if (['mp3', 'm4a'].includes(format)) return 'audio';
+    if (['mp4', 'mov', 'avi', 'mkv', 'webm', 'flv', 'wmv', 'ogg'].includes(format)) return 'video';
+    if (['mp3', 'm4a', 'wav', 'flac', 'aac'].includes(format)) return 'audio';
     if (['gif'].includes(format)) return 'image';
     return 'video';
   }

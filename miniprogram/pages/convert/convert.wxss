@@ -125,6 +125,24 @@
   margin-bottom: 20rpx;
 }
 
+.result-info {
+  text-align: center;
+  margin-bottom: 20rpx;
+}
+
+.result-name {
+  display: block;
+  font-size: 28rpx;
+  color: #333;
+  margin-bottom: 8rpx;
+}
+
+.result-size {
+  display: block;
+  font-size: 24rpx;
+  color: #999;
+}
+
 .result-preview {
   margin: 20rpx 0;
   text-align: center;
