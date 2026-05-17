@@ -3,6 +3,7 @@ import subprocess
 import os
 import uuid
 import shutil
+import io
 
 app = Flask(__name__)
 
@@ -101,12 +102,12 @@ def convert():
         file_size = os.path.getsize(output_path)
         print(f'[转换] 完成，输出大小: {file_size} bytes')
 
-        return send_file(
-            output_path,
-            mimetype='application/octet-stream',
-            as_attachment=True,
-            download_name=output_filename
-        )
+        return jsonify({
+            'task_id': task_id,
+            'filename': output_filename,
+            'size': file_size,
+            'format': target_format
+        })
 
     except subprocess.TimeoutExpired:
         return jsonify({'error': '转换超时'}), 504
@@ -116,6 +117,24 @@ def convert():
     finally:
         if os.path.exists(input_path):
             os.remove(input_path)
+
+@app.route('/download/<task_id>', methods=['GET'])
+def download(task_id):
+    """下载转换后的文件（下载后删除）"""
+    output_pattern = f'{task_id}_output.'
+    for f in os.listdir(OUTPUT_FOLDER):
+        if f.startswith(output_pattern):
+            file_path = os.path.join(OUTPUT_FOLDER, f)
+            with open(file_path, 'rb') as fp:
+                data = fp.read()
+            os.remove(file_path)
+            return send_file(
+                io.BytesIO(data),
+                mimetype='application/octet-stream',
+                as_attachment=True,
+                download_name=f
+            )
+    return jsonify({'error': '文件不存在或已过期'}), 404
 
 @app.route('/health', methods=['GET'])
 def health():

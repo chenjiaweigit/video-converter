@@ -92,30 +92,46 @@ Page({
       name: 'video',
       formData: { target: targetFormat },
       success: (res) => {
-        // 后端返回的是文件二进制流
-        // 需要将文件保存到本地临时目录
-        const fs = wx.getFileSystemManager();
-        const tempFilePath = `${wx.env.USER_DATA_PATH}/${Date.now()}_output.${targetFormat}`;
-
         try {
-          // 将响应数据写入临时文件
-          fs.writeFileSync(tempFilePath, res.data, 'binary');
+          const data = JSON.parse(res.data);
+          if (!data.task_id) {
+            throw new Error(data.error || '转换失败');
+          }
 
           this.setData({
-            isConverting: false,
-            progress: 100,
-            progressText: '转换完成！',
-            resultFile: tempFilePath,
-            resultName: `converted.${targetFormat}`,
-            resultSize: formatSize(res.data.length || 0),
-            resultType: this.getType(targetFormat)
+            progress: 50,
+            progressText: '转换完成，下载中...'
           });
-          wx.showToast({ title: '转换成功！', icon: 'success' });
+
+          // 下载转换后的文件
+          wx.downloadFile({
+            url: `${CONFIG.SERVER_URL}/download/${data.task_id}`,
+            success: (downloadRes) => {
+              if (downloadRes.statusCode === 200) {
+                this.setData({
+                  isConverting: false,
+                  progress: 100,
+                  progressText: '转换完成！',
+                  resultFile: downloadRes.tempFilePath,
+                  resultName: data.filename,
+                  resultSize: formatSize(data.size || 0),
+                  resultType: this.getType(targetFormat)
+                });
+                wx.showToast({ title: '转换成功！', icon: 'success' });
+              } else {
+                this.setData({ isConverting: false, errorMsg: '下载转换结果失败' });
+              }
+            },
+            fail: (err) => {
+              console.error('下载文件失败', err);
+              this.setData({ isConverting: false, errorMsg: '下载转换结果失败' });
+            }
+          });
         } catch (err) {
-          console.error('保存文件失败', err);
+          console.error('处理转换结果失败', err);
           this.setData({
             isConverting: false,
-            errorMsg: '转换成功但保存失败'
+            errorMsg: err.message || '转换失败'
           });
         }
       },
@@ -141,7 +157,7 @@ Page({
 
   // 保存文件
   saveFile() {
-    const { resultFile, resultType } = this.data;
+    const { resultFile, resultType, resultName } = this.data;
     if (!resultFile) {
       wx.showToast({ title: '没有可保存的文件', icon: 'none' });
       return;
@@ -159,8 +175,7 @@ Page({
         fail: (err) => {
           wx.hideLoading();
           console.error('保存视频失败:', err);
-          // 尝试使用通用保存方法
-          this.saveFileGeneric(resultFile);
+          this.saveFileGeneric(resultFile, resultName);
         }
       });
     } else if (resultType === 'image') {
@@ -173,29 +188,29 @@ Page({
         fail: (err) => {
           wx.hideLoading();
           console.error('保存图片失败:', err);
-          this.saveFileGeneric(resultFile);
+          this.saveFileGeneric(resultFile, resultName);
         }
       });
     } else {
-      this.saveFileGeneric(resultFile);
+      this.saveFileGeneric(resultFile, resultName);
+      wx.hideLoading();
+    } else {
+      this.saveFileGeneric(resultFile, resultName);
     }
   },
 
   // 通用保存方法
-  saveFileGeneric(filePath) {
-    wx.showActionSheet({
-      itemList: ['打开文件位置', '取消'],
-      success: (res) => {
-        if (res.tapIndex === 0) {
-          wx.openDocument({
-            filePath: filePath,
-            showMenu: true,
-            fail: (err) => {
-              console.error('打开文件失败:', err);
-              wx.showToast({ title: '无法打开文件', icon: 'none' });
-            }
-          });
-        }
+  saveFileGeneric(filePath, fileName) {
+    wx.openDocument({
+      filePath: filePath,
+      showMenu: true,
+      fileType: fileName ? fileName.split('.').pop() : undefined,
+      success: () => {
+        wx.showToast({ title: '文件已打开，可点击右上角保存', icon: 'none' });
+      },
+      fail: (err) => {
+        console.error('打开文件失败:', err);
+        wx.showToast({ title: '无法打开此文件类型', icon: 'none' });
       }
     });
   },
