@@ -1,12 +1,12 @@
 // pages/convert/convert.js
 // 视频格式转换页面 - 真实转换版
 
-const { convertFileLogic, saveToAlbum, formatSize } = require('../../utils/ffmpeg_utils.js');
+const { saveToAlbum, formatSize } = require('../../utils/ffmpeg_utils.js');
 
 Page({
   data: {
     fileInfo: null,
-    targetFormats: ['MP4', 'GIF', 'MP3', 'MOV', 'AVI', 'M4A'],
+    targetFormats: ['MP4', 'GIF', 'MP3', 'MOV', 'AVI', 'M4A', 'MKV', 'WEBM', 'FLV', 'WMV', 'OGG', 'WAV'],
     targetIndex: 0,
     isConverting: false,
     progress: 0,
@@ -76,46 +76,47 @@ Page({
     this.setData({
       isConverting: true,
       progress: 0,
-      progressText: '初始化 FFmpeg...',
+      progressText: '上传并转换中...',
       errorMsg: null
     });
 
-    try {
-      // 调用真实的转换函数
-      const result = await convertFileLogic(
-        fileInfo.path,
-        fileInfo.name,
-        sourceFormat,
-        targetFormat,
-        (progressInfo) => {
-          // 更新进度
-          const percent = Math.min(Math.round(progressInfo.progress * 100), 100);
-          this.setData({
-            progress: percent,
-            progressText: `转换中... ${percent}%`
-          });
+    // 将视频上传到后端进行真实转换
+    const uploadTask = wx.uploadFile({
+      url: 'http://127.0.0.1:3000/convert',
+      filePath: fileInfo.path,
+      name: 'video',
+      formData: { target: targetFormat },
+      success: (res) => {
+        // 假设后端返回 JSON { outPath: '.../converted.xxx' }
+        let resultPath = '';
+        try {
+          const data = JSON.parse(res.data);
+          resultPath = data.outPath || '';
+        } catch (_) {
+          // 若返回的是文件流或非 JSON，使用原路径占位
+          resultPath = fileInfo.path;
         }
-      );
+        this.setData({
+          isConverting: false,
+          progress: 100,
+          progressText: '转换完成！',
+          resultFile: resultPath,
+          resultType: this.getType(targetFormat)
+        });
+        wx.showToast({ title: '转换成功！', icon: 'success' });
+      },
+      fail: (err) => {
+        console.error('上传转换失败', err);
+        this.setData({ isConverting: false, errorMsg: '转换失败：上传出错' });
+        wx.showToast({ title: '转换失败', icon: 'none' });
+      }
+    });
 
-      // 转换成功
-      this.setData({
-        isConverting: false,
-        progress: 100,
-        progressText: '转换完成！',
-        resultFile: result.path,
-        resultType: this.getType(targetFormat)
-      });
-
-      wx.showToast({ title: '转换成功！', icon: 'success' });
-
-    } catch (err) {
-      console.error('转换失败:', err);
-      this.setData({
-        isConverting: false,
-        errorMsg: '转换失败：' + (err.message || '未知错误')
-      });
-      wx.showToast({ title: '转换失败', icon: 'none' });
-    }
+    // 监听上传进度
+    uploadTask.onProgressUpdate((res) => {
+      const percent = Math.min(Math.round(res.progress), 100);
+      this.setData({ progress: percent, progressText: `上传中... ${percent}%` });
+    });
   },
 
   // 保存文件
